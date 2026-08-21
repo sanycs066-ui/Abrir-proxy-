@@ -1,0 +1,1772 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>PROXY CONNECT · DaniesMods</title>
+    <style>
+        /* ===== RESET & BASE ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: #0b0b12;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ===== STAR CANVAS ===== */
+        #star-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* ===== APP CONTAINER ===== */
+        .app-container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 420px;
+            height: 100vh;
+            max-height: 820px;
+            background: linear-gradient(145deg, #11111e 0%, #1a1a2e 100%);
+            border-radius: 32px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 80, 80, 0.08);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            margin: 16px;
+            backdrop-filter: blur(2px);
+        }
+
+        /* ===== TOP BAR ===== */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            padding: 18px 20px 12px 20px;
+            position: relative;
+            flex-shrink: 0;
+            border-bottom: 1px solid rgba(255, 80, 80, 0.08);
+            gap: 12px;
+        }
+
+        /* Hamburger (3 red lines) */
+        .hamburger {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            cursor: pointer;
+            padding: 6px 8px 6px 0;
+            z-index: 20;
+            transition: transform 0.3s ease;
+            user-select: none;
+            flex-shrink: 0;
+        }
+        .hamburger:hover {
+            transform: scale(1.05);
+        }
+        .hamburger .line {
+            width: 28px;
+            height: 3px;
+            background: #e74c3c;
+            border-radius: 4px;
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-origin: left center;
+            box-shadow: 0 0 8px rgba(231, 76, 60, 0.25);
+        }
+        .hamburger.active .line:nth-child(1) {
+            transform: rotate(45deg) translate(3px, 0px);
+            width: 30px;
+        }
+        .hamburger.active .line:nth-child(2) {
+            opacity: 0;
+            transform: scaleX(0);
+        }
+        .hamburger.active .line:nth-child(3) {
+            transform: rotate(-45deg) translate(3px, 0px);
+            width: 30px;
+        }
+
+        .top-title {
+            flex: 1;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #ff6b6b, #e74c3c, #c0392b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 40px rgba(231, 76, 60, 0.15);
+        }
+
+        /* ===== TOP STATUS (Offline / Online) ===== */
+        .top-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            padding: 4px 12px 4px 8px;
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            flex-shrink: 0;
+            transition: all 0.4s ease;
+            cursor: default;
+        }
+        .top-status .dot-small {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            transition: background 0.4s ease, box-shadow 0.4s ease;
+        }
+        .top-status .dot-small.offline {
+            background: #e74c3c;
+            box-shadow: 0 0 12px rgba(231, 76, 60, 0.5);
+        }
+        .top-status .dot-small.online {
+            background: #2ecc71;
+            box-shadow: 0 0 16px rgba(46, 204, 113, 0.5);
+        }
+        .top-status .status-label {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 10px;
+            text-transform: uppercase;
+        }
+        .top-status .status-value {
+            font-weight: 700;
+            transition: color 0.4s ease;
+            font-size: 11px;
+        }
+        .top-status .status-value.offline {
+            color: #e74c3c;
+        }
+        .top-status .status-value.online {
+            color: #2ecc71;
+        }
+
+        /* ===== SIDEBAR ===== */
+        .sidebar-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 15;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(6px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.45s ease;
+            border-radius: 32px;
+        }
+        .sidebar-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .sidebar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 280px;
+            z-index: 18;
+            background: linear-gradient(180deg, #161625, #0d0d18);
+            padding: 28px 20px 20px 20px;
+            transform: translateX(-110%);
+            transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+            border-radius: 0 24px 24px 0;
+            box-shadow: 4px 0 40px rgba(0, 0, 0, 0.7);
+            border-right: 1px solid rgba(255, 80, 80, 0.06);
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar.open {
+            transform: translateX(0);
+        }
+
+        .sidebar-brand {
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            background: linear-gradient(135deg, #ff6b6b, #e74c3c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            padding-bottom: 24px;
+            border-bottom: 1px solid rgba(255, 80, 80, 0.08);
+            margin-bottom: 20px;
+        }
+        .sidebar-brand small {
+            font-size: 12px;
+            font-weight: 400;
+            opacity: 0.5;
+            -webkit-text-fill-color: rgba(255, 255, 255, 0.4);
+        }
+
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 1;
+        }
+        .sidebar-nav .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 18px;
+            border-radius: 14px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            border: none;
+            background: transparent;
+            width: 100%;
+            text-align: left;
+        }
+        .sidebar-nav .nav-item:hover {
+            background: rgba(231, 76, 60, 0.12);
+            color: #fff;
+        }
+        .sidebar-nav .nav-item.active {
+            background: rgba(231, 76, 60, 0.18);
+            color: #ff6b6b;
+            box-shadow: inset 3px 0 0 #e74c3c;
+        }
+        .sidebar-nav .nav-item .icon {
+            font-size: 20px;
+            width: 28px;
+            text-align: center;
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.04);
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.2);
+            text-align: center;
+        }
+
+        /* ===== SCROLLABLE CONTENT ===== */
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 20px 20px 20px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(231, 76, 60, 0.3) transparent;
+        }
+        .content::-webkit-scrollbar {
+            width: 4px;
+        }
+        .content::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .content::-webkit-scrollbar-thumb {
+            background: rgba(231, 76, 60, 0.3);
+            border-radius: 8px;
+        }
+
+        /* ===== VIEWS ===== */
+        .view {
+            display: none;
+            animation: fadeSlideUp 0.5s ease;
+        }
+        .view.active {
+            display: block;
+        }
+
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(18px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ===== MAIN VIEW (Beranda) ===== */
+        .section-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+        }
+
+        .device-card {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 18px;
+            padding: 18px 20px;
+            margin-bottom: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(4px);
+        }
+        .device-card .title {
+            font-size: 15px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 4px;
+        }
+        .device-card .subtitle {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.3);
+            margin-bottom: 12px;
+        }
+        .device-status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 4px;
+        }
+        .device-status .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            animation: pulse-dot 2s infinite;
+        }
+        .device-status .dot.offline {
+            background: #e74c3c;
+            box-shadow: 0 0 12px rgba(231, 76, 60, 0.4);
+        }
+        .device-status .dot.disconnected {
+            background: #f39c12;
+            box-shadow: 0 0 12px rgba(243, 156, 18, 0.3);
+        }
+        .device-status .dot.connected {
+            background: #2ecc71;
+            box-shadow: 0 0 12px rgba(46, 204, 113, 0.4);
+        }
+        @keyframes pulse-dot {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.3);
+            }
+        }
+        .device-ip {
+            font-size: 15px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.5);
+            letter-spacing: 0.5px;
+            margin-left: 20px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 12px 0 6px 0;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 100px;
+            letter-spacing: 0.3px;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), transparent);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .btn:hover::after {
+            opacity: 1;
+        }
+
+        .btn-red {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: #fff;
+            box-shadow: 0 4px 20px rgba(231, 76, 60, 0.3);
+        }
+        .btn-red:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 8px 30px rgba(231, 76, 60, 0.45);
+        }
+        .btn-red:active {
+            transform: scale(0.96);
+        }
+
+        .btn-outline-red {
+            background: transparent;
+            color: #e74c3c;
+            border: 1.5px solid rgba(231, 76, 60, 0.35);
+        }
+        .btn-outline-red:hover {
+            background: rgba(231, 76, 60, 0.08);
+            border-color: #e74c3c;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(231, 76, 60, 0.15);
+        }
+
+        .btn-dark {
+            background: rgba(255, 255, 255, 0.05);
+            color: rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .btn-dark:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            transform: translateY(-2px);
+        }
+
+        .smart-setup {
+            margin: 16px 0 14px 0;
+            padding: 16px 18px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        .smart-setup .step {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 6px 0;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.55);
+            line-height: 1.5;
+        }
+        .smart-setup .step .num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: rgba(231, 76, 60, 0.15);
+            color: #e74c3c;
+            font-size: 11px;
+            font-weight: 700;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .guided-text {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.25);
+            line-height: 1.6;
+            padding: 12px 0 4px 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+            margin-top: 4px;
+        }
+
+        .log-area {
+            margin-top: 12px;
+            padding: 12px 14px;
+            background: rgba(0, 0, 0, 0.35);
+            border-radius: 12px;
+            font-size: 11px;
+            font-family: 'Courier New', monospace;
+            color: rgba(255, 255, 255, 0.3);
+            max-height: 100px;
+            overflow-y: auto;
+            line-height: 1.7;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .log-area .highlight {
+            color: rgba(231, 76, 60, 0.6);
+        }
+        .log-area .info {
+            color: rgba(255, 255, 255, 0.4);
+        }
+        .log-area .success {
+            color: rgba(46, 204, 113, 0.6);
+        }
+
+        /* ===== EXECUTION VIEW ===== */
+        .execution-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 6px;
+        }
+        .execution-hub {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 18px;
+            padding: 24px 20px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            text-align: center;
+            margin-top: 4px;
+        }
+        .execution-hub .hub-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 16px;
+        }
+        .execution-hub .hub-desc {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.25);
+            margin-bottom: 20px;
+        }
+
+        .btn-game {
+            padding: 16px 40px;
+            border: none;
+            border-radius: 16px;
+            font-size: 18px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #e74c3c, #c0392b, #a93226);
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 30px rgba(231, 76, 60, 0.35);
+            letter-spacing: 1px;
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            max-width: 260px;
+        }
+        .btn-game:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 12px 45px rgba(231, 76, 60, 0.5);
+        }
+        .btn-game:active {
+            transform: scale(0.95);
+        }
+        .btn-game .shine {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+        .btn-game:hover .shine {
+            opacity: 1;
+        }
+        .btn-game:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* Injection progress */
+        .injection-status {
+            margin-top: 16px;
+            width: 100%;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        .injection-status.show {
+            display: flex;
+        }
+        .injection-status .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .injection-status .progress-bar .fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #e74c3c, #f39c12, #2ecc71);
+            border-radius: 10px;
+            transition: width 0.2s ease;
+        }
+        .injection-status .status-text {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.4);
+            letter-spacing: 0.5px;
+        }
+        .injection-status .status-text .highlight {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        /* ===== SETTINGS VIEW (placeholder) ===== */
+        .settings-placeholder {
+            text-align: center;
+            padding-top: 40px;
+        }
+        .settings-placeholder .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        .settings-placeholder h3 {
+            color: rgba(255, 255, 255, 0.6);
+            font-weight: 400;
+        }
+        .settings-placeholder p {
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        /* ===== ABOUT VIEW ===== */
+        .about-hero {
+            text-align: center;
+            padding: 20px 0 16px 0;
+        }
+        .about-hero .app-icon {
+            font-size: 56px;
+            display: block;
+            margin-bottom: 8px;
+        }
+        .about-hero .app-name {
+            font-size: 24px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ff6b6b, #e74c3c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .about-hero .app-version {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.2);
+            margin-top: 2px;
+        }
+        .about-section {
+            margin-top: 16px;
+            padding: 14px 16px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        .about-section .about-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+        }
+        .about-section .about-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        }
+        .about-section .about-item:last-child {
+            border-bottom: none;
+        }
+        .about-section .about-item .key {
+            color: rgba(255, 255, 255, 0.25);
+        }
+        .about-section .about-item .value {
+            color: rgba(255, 255, 255, 0.7);
+            font-weight: 500;
+        }
+        .about-section .about-item .value.red {
+            color: #e74c3c;
+        }
+        .about-features {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .about-features .feature {
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        .about-features .feature .f-icon {
+            font-size: 22px;
+            display: block;
+            margin-bottom: 4px;
+        }
+        .about-features .feature .f-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* ===== CHEAT PANEL (floating overlay) ===== */
+        .cheat-panel-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 50;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            border-radius: 32px;
+            padding: 20px;
+        }
+        .cheat-panel-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .cheat-panel {
+            background: linear-gradient(145deg, rgba(20, 20, 40, 0.92), rgba(10, 10, 20, 0.96));
+            border-radius: 28px;
+            border: 1px solid rgba(255, 80, 80, 0.08);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.9);
+            width: 100%;
+            max-width: 380px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 24px 20px 20px 20px;
+            transform: scale(0.9) translateY(30px);
+            transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease;
+            opacity: 0;
+            position: relative;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+        }
+        .cheat-panel-overlay.open .cheat-panel {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+        .cheat-panel::-webkit-scrollbar {
+            width: 3px;
+        }
+        .cheat-panel::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .cheat-panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .cheat-panel .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            position: relative;
+        }
+        .cheat-panel .panel-title {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(231, 76, 60, 0.15);
+            user-select: none;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+        .cheat-panel .panel-title:hover {
+            transform: scale(1.02);
+        }
+        .cheat-panel .panel-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .cheat-panel .panel-controls .btn-icon {
+            background: rgba(255, 255, 255, 0.04);
+            border: none;
+            border-radius: 8px;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+        .cheat-panel .panel-controls .btn-icon:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: rgba(255, 255, 255, 0.7);
+        }
+        .cheat-panel .panel-controls .btn-icon.close {
+            color: rgba(231, 76, 60, 0.5);
+        }
+        .cheat-panel .panel-controls .btn-icon.close:hover {
+            background: rgba(231, 76, 60, 0.15);
+            color: #e74c3c;
+        }
+
+        .cheat-panel.minimized {
+            padding: 12px 18px;
+            max-height: 60px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .cheat-panel.minimized .panel-body {
+            display: none;
+        }
+        .cheat-panel.minimized .panel-header {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+        .cheat-panel.minimized .panel-title {
+            font-size: 20px;
+        }
+
+        .panel-body {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 4px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        }
+        .toggle-row .toggle-label {
+            font-size: 14px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.7);
+            letter-spacing: 0.3px;
+        }
+        .toggle-row .toggle-label .sub {
+            font-size: 11px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.2);
+            margin-left: 6px;
+        }
+        .toggle-switch {
+            width: 44px;
+            height: 24px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            cursor: pointer;
+            position: relative;
+            transition: background 0.3s ease;
+            flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .toggle-switch.active {
+            background: rgba(46, 204, 113, 0.5);
+            border-color: rgba(46, 204, 113, 0.2);
+        }
+        .toggle-switch .knob {
+            width: 18px;
+            height: 18px;
+            background: #fff;
+            border-radius: 50%;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+        .toggle-switch.active .knob {
+            left: 22px;
+            background: #2ecc71;
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.15);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin: 6px 0 2px 0;
+            padding-top: 6px;
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .esp-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 12px;
+            padding: 4px 0;
+        }
+        .esp-grid .toggle-row {
+            border-bottom: none;
+            padding: 4px 0;
+        }
+        .esp-grid .toggle-row .toggle-label {
+            font-size: 13px;
+        }
+        .esp-grid .toggle-switch {
+            width: 36px;
+            height: 20px;
+        }
+        .esp-grid .toggle-switch .knob {
+            width: 14px;
+            height: 14px;
+            top: 2px;
+            left: 2px;
+        }
+        .esp-grid .toggle-switch.active .knob {
+            left: 18px;
+        }
+
+        .panel-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .panel-actions .btn-action {
+            flex: 1;
+            min-width: 80px;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.04);
+            color: rgba(255, 255, 255, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .panel-actions .btn-action:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            transform: translateY(-2px);
+        }
+        .panel-actions .btn-action.primary {
+            background: linear-gradient(135deg, rgba(231, 76, 60, 0.2), rgba(192, 57, 43, 0.2));
+            color: #e74c3c;
+            border-color: rgba(231, 76, 60, 0.15);
+        }
+        .panel-actions .btn-action.primary:hover {
+            background: linear-gradient(135deg, rgba(231, 76, 60, 0.3), rgba(192, 57, 43, 0.3));
+            box-shadow: 0 4px 20px rgba(231, 76, 60, 0.15);
+        }
+
+        .instruction-box {
+            margin-top: 6px;
+            padding: 14px 16px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            display: none;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .instruction-box.open {
+            display: block;
+        }
+        .instruction-box p {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            line-height: 1.8;
+            margin-bottom: 6px;
+        }
+        .instruction-box p strong {
+            color: rgba(255, 255, 255, 0.7);
+        }
+        .instruction-box .code {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 4px 10px;
+            border-radius: 6px;
+            color: rgba(231, 76, 60, 0.7);
+            display: inline-block;
+        }
+
+        /* ===== TOAST ===== */
+        .toast {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            z-index: 60;
+            background: rgba(20, 20, 40, 0.95);
+            backdrop-filter: blur(12px);
+            padding: 12px 24px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 80, 80, 0.12);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 13px;
+            font-weight: 500;
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+            pointer-events: auto;
+        }
+        .toast .toast-icon {
+            margin-right: 8px;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 460px) {
+            .app-container {
+                border-radius: 0;
+                max-height: 100vh;
+                margin: 0;
+                height: 100vh;
+            }
+            .sidebar-overlay {
+                border-radius: 0;
+            }
+            .cheat-panel-overlay {
+                border-radius: 0;
+                padding: 12px;
+            }
+            .cheat-panel {
+                max-width: 100%;
+                max-height: 95vh;
+                padding: 20px 16px 16px 16px;
+            }
+            .cheat-panel .panel-title {
+                font-size: 22px;
+            }
+            .esp-grid {
+                grid-template-columns: 1fr;
+            }
+            .top-title {
+                font-size: 16px;
+            }
+            .top-status .status-label {
+                display: none;
+            }
+            .top-status {
+                padding: 4px 8px;
+            }
+            .btn {
+                font-size: 12px;
+                padding: 10px 14px;
+                min-width: 70px;
+            }
+            .sidebar {
+                width: 260px;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .cheat-panel .panel-title {
+                font-size: 18px;
+            }
+            .toggle-row .toggle-label {
+                font-size: 12px;
+            }
+            .panel-actions .btn-action {
+                font-size: 11px;
+                padding: 8px 12px;
+            }
+            .device-card {
+                padding: 14px 16px;
+            }
+            .content {
+                padding: 12px 14px 16px 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== STAR CANVAS ===== -->
+    <canvas id="star-canvas"></canvas>
+
+    <!-- ===== APP ===== -->
+    <div class="app-container" id="app">
+
+        <!-- ===== SIDEBAR OVERLAY ===== -->
+        <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+        <!-- ===== SIDEBAR ===== -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                PROXY <br /><small>Offline</small>
+            </div>
+            <nav class="sidebar-nav">
+                <button class="nav-item active" data-view="main" id="navMain">
+                    <span class="icon">Icon</span> Beranda
+                </button>
+                <button class="nav-item" data-view="execution" id="navExecution">
+                    <span class="icon">Eksekusi</span> Eksekusi
+                </button>
+                <button class="nav-item" data-view="settings" id="navSettings">
+                    <span class="icon">Settings</span> Pengaturan
+                </button>
+                <button class="nav-item" data-view="about" id="navAbout">
+                    <span class="icon">Tentang</span> Tentang
+                </button>
+            </nav>
+            <div class="sidebar-footer">v2.5.0 · Proxy Panel FF</div>
+        </div>
+
+        <!-- ===== TOP BAR ===== -->
+        <div class="top-bar">
+            <div class="hamburger" id="hamburger">
+                <span class="line"></span>
+                <span class="line"></span>
+                <span class="line"></span>
+            </div>
+            <div class="top-title">PROXY Ofline</div>
+            <!-- Status pojok kanan -->
+            <div class="top-status" id="topStatus">
+                <span class="dot-small offline" id="topStatusDot"></span>
+                <span class="status-label">Status</span>
+                <span class="status-value offline" id="topStatusValue">Offline</span>
+            </div>
+        </div>
+
+        <!-- ===== CONTENT ===== -->
+        <div class="content">
+
+            <!-- ===== VIEW: MAIN (Beranda) ===== -->
+            <div class="view active" id="viewMain">
+                <div class="section-label">DEVICE Ofline</div>
+
+                <div class="device-card">
+                    <div class="title">ADB Wi-Fi Link</div>
+                    <div class="subtitle">Pair, connect and monitor your device with confidence.</div>
+
+                    <div class="device-status">
+                        <span class="dot offline" id="statusDot"></span>
+                        <span id="statusText">Offline</span>
+                        <span class="device-ip" id="deviceIp">ADB Connections</span>
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-dark" id="checkStatusBtn">🔍 Check status</button>
+                        <button class="btn btn-red" id="openWirelessBtn">📡 Buka Debugging Nirkabel</button>
+                    </div>
+                </div>
+
+                <div class="section-label" style="margin-top:4px;">SMART SETUP</div>
+                <div class="smart-setup">
+                    <div class="step"><span class="num">1</span> Enable Developer options when requested.</div>
+                    <div class="step"><span class="num">2</span> Return here and open Wireless debugging.</div>
+                    <div class="step"><span class="num">3</span> Choose Pair device with pairing code.</div>
+                    <div class="step"><span class="num">4</span> Use the persistent notification to finish the connection.</div>
+
+                    <button class="btn btn-outline-red" id="disconnectBtn" style="margin-top:14px; width:100%; flex:none;">
+                        🔌 Putuskan sesi
+                    </button>
+                </div>
+
+                <div class="guided-text">
+                    Guided setup — The button changes automatically after each Android setup step. The app never enables
+                    protected developer settings silently; it opens the correct screen, detects your return, and advances
+                    to the next action.
+                </div>
+
+                <div class="log-area" id="logArea">
+                    Quick ADB session check...
+                    <span class="info">INFO</span> Nenhum dispositivo ADB conectado.
+                    Quick ADB session check...
+                    <span class="info">INFO</span> Nenhum dispositivo ADB conectado.
+                </div>
+            </div>
+
+            <!-- ===== VIEW: EXECUTION ===== -->
+            <div class="view" id="viewExecution">
+                <div class="execution-title">EXECUÇÃO</div>
+
+                <div class="execution-hub">
+                    <div class="hub-title">EXECUTION HUB</div>
+                    <div class="hub-desc">Launch the configured game session from the button below.</div>
+
+                    <button class="btn-game" id="openGameBtn">
+                        <span class="shine"></span>
+                         ABRIR JOGO
+                    </button>
+
+                    <!-- Injection progress -->
+                    <div class="injection-status" id="injectionStatus">
+                        <div class="progress-bar">
+                            <div class="fill" id="progressFill"></div>
+                        </div>
+                        <div class="status-text" id="statusTextInject">Loading <span class="highlight">Injecting</span> ... 0%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== VIEW: SETTINGS ===== -->
+            <div class="view" id="viewSettings">
+                <div class="settings-placeholder">
+                    <div class="icon">Sett</div>
+                    <h3>Pengaturan</h3>
+                    <p>Konfigurasi ADB &amp; koneksi akan segera hadir.</p>
+                </div>
+            </div>
+
+            <!-- ===== VIEW: ABOUT ===== -->
+            <div class="view" id="viewAbout">
+                <div class="about-hero">
+                    <span class="app-icon">Conf</span>
+                    <div class="app-name">PROXY CONNECT</div>
+                    <div class="app-version">Versi 2.5.0</div>
+                </div>
+                <div class="about-section">
+                    <div class="about-title"> Informasi Aplikasi</div>
+                    <div class="about-item">
+                        <span class="key">Nama</span>
+                        <span class="value">PROXY Ofline</span>
+                    </div>
+                    <div class="about-item">
+                        <span class="key">Tipe</span>
+                        <span class="value red">Proxy Panel Free Fire</span>
+                    </div>
+                    <div class="about-item">
+                        <span class="key">Platform</span>
+                        <span class="value">Android · ADB Wi-Fi</span>
+                    </div>
+                    <div class="about-item">
+                        <span class="key">Developer</span>
+                        <span class="value">Proxy Team</span>
+                    </div>
+                    <div class="about-item">
+                        <span class="key">Status</span>
+                        <span class="value" id="aboutStatus" style="color:#e74c3c;">Offline</span>
+                    </div>
+                </div>
+                <div class="about-section" style="margin-top:12px;">
+                    <div class="about-title"> Fitur Utama</div>
+                    <div class="about-features">
+                        <div class="feature"><span class="f-icon"></span><span class="f-label">ADB Wi-Fi</span></div>
+                        <div class="feature"><span class="f-icon"></span><span class="f-label">Koneksi Proxy</span></div>
+                        <div class="feature"><span class="f-icon"></span><span class="f-label">Inject Game</span></div>
+                        <div class="feature"><span class="f-icon"></span><span class="f-label">Anti-Detection</span></div>
+                        <div class="feature"><span class="f-icon"></span><span class="f-label">Real-time Log</span></div>
+                        <div class="feature"><span class="f-icon"></span><span class="f-label">Dark Theme</span></div>
+                    </div>
+                </div>
+                <div class="about-section" style="margin-top:12px;">
+                    <div class="about-title"> Tentang</div>
+                    <p style="font-size:13px; color:rgba(255,255,255,0.3); line-height:1.7; padding:4px 0;">
+                        <strong style="color:rgba(255,255,255,0.5);">PROXY CONNECT</strong> adalah panel proxy
+                        khusus untuk <strong style="color:#e74c3c;">Free Fire</strong> yang memungkinkan Anda
+                        mengelola koneksi ADB Wi-Fi, mengatur proxy, dan meluncurkan sesi game dengan mudah.
+                    </p>
+                    <p style="font-size:12px; color:rgba(255,255,255,0.15); line-height:1.6; margin-top:8px;">
+                        © 2026 Proxy Panel Team · Dibuat dengan  untuk komunitas Free Fire
+                    </p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ===== CHEAT PANEL OVERLAY ===== -->
+        <div class="cheat-panel-overlay" id="cheatPanelOverlay">
+            <div class="cheat-panel" id="cheatPanel">
+                <div class="panel-header">
+                    <span class="panel-title" id="panelTitle">DaniesMods</span>
+                    <div class="panel-controls">
+                        <button class="btn-icon" id="minimizePanel" title="Minimize">─</button>
+                        <button class="btn-icon close" id="closePanel" title="Close">✕</button>
+                    </div>
+                </div>
+                <div class="panel-body" id="panelBody">
+                    <!-- AIMBOT -->
+                    <div class="toggle-row">
+                        <span class="toggle-label">AIMBOT</span>
+                        <div class="toggle-switch" data-toggle="aimbot">
+                            <div class="knob"></div>
+                        </div>
+                    </div>
+                    <!-- AIM FIRE -->
+                    <div class="toggle-row">
+                        <span class="toggle-label">AIM FIRE</span>
+                        <div class="toggle-switch" data-toggle="aimfire">
+                            <div class="knob"></div>
+                        </div>
+                    </div>
+                    <!-- AIM SILENT -->
+                    <div class="toggle-row">
+                        <span class="toggle-label">AIM SILENT</span>
+                        <div class="toggle-switch" data-toggle="aimsilent">
+                            <div class="knob"></div>
+                        </div>
+                    </div>
+                    <!-- ESP Section -->
+                    <div class="section-title"> ESP</div>
+                    <div class="esp-grid">
+                        <div class="toggle-row">
+                            <span class="toggle-label">ESP LINE</span>
+                            <div class="toggle-switch" data-toggle="espline">
+                                <div class="knob"></div>
+                            </div>
+                        </div>
+                        <div class="toggle-row">
+                            <span class="toggle-label">ESP BOX</span>
+                            <div class="toggle-switch" data-toggle="espbox">
+                                <div class="knob"></div>
+                            </div>
+                        </div>
+                        <div class="toggle-row">
+                            <span class="toggle-label">ESP SKELETONS</span>
+                            <div class="toggle-switch" data-toggle="espskeletons">
+                                <div class="knob"></div>
+                            </div>
+                        </div>
+                        <div class="toggle-row">
+                            <span class="toggle-label">ESP DISTANCE</span>
+                            <div class="toggle-switch" data-toggle="espdistance">
+                                <div class="knob"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Actions -->
+                    <div class="panel-actions">
+                        <button class="btn-action primary" id="toggleInstruction"> INSTRUKSI</button>
+                        <button class="btn-action" id="resetToggles">↺ RESET</button>
+                    </div>
+                    <!-- Instruction Box -->
+                    <div class="instruction-box" id="instructionBox">
+                        <p><strong> CARA INJEKSI:</strong></p>
+                        <p>1. Pastikan game <strong>Free Fire</strong> sudah terbuka di perangkat.</p>
+                        <p>2. Klik <strong>"ABRIR JOGO"</strong> di menu Eksekusi.</p>
+                        <p>3. Tunggu hingga <span class="code">100%</span> dan panel cheat muncul.</p>
+                        <p>4. Aktifkan fitur dengan <strong>toggle switch</strong>.</p>
+                        <p><strong> FITUR:</strong></p>
+                        <p>• <strong>AIMBOT</strong> — auto-aim ke musuh terdekat.</p>
+                        <p>• <strong>AIM FIRE</strong> — tembak otomatis saat crosshair mengenai musuh.</p>
+                        <p>• <strong>AIM SILENT</strong> — tembak tanpa mengubah arah pandang.</p>
+                        <p>• <strong>ESP LINE</strong> — garis penghubung ke musuh.</p>
+                        <p>• <strong>ESP BOX</strong> — kotak di sekitar musuh.</p>
+                        <p>• <strong>ESP SKELETONS</strong> — kerangka tubuh musuh.</p>
+                        <p>• <strong>ESP DISTANCE</strong> — jarak ke musuh.</p>
+                        <p style="margin-top:6px; color:rgba(255,255,255,0.15); font-size:11px;">DaniesMods v2.5 · Proxy Panel FF</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== TOAST ===== -->
+        <div class="toast" id="toast">
+            <span class="toast-icon"></span>
+            <span id="toastMessage">Tersambung</span>
+        </div>
+
+    </div>
+
+    <script>
+        // ============================================================
+        // STAR FALL EFFECT
+        // ============================================================
+        (function initStars() {
+            const canvas = document.getElementById('star-canvas');
+            const ctx = canvas.getContext('2d');
+            let W, H;
+            const stars = [];
+            const MAX_STARS = 110;
+            const MAX_SPEED = 1.8;
+            const MIN_SPEED = 0.4;
+
+            function resize() {
+                W = canvas.width = window.innerWidth;
+                H = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            class Star {
+                constructor() { this.reset(true); }
+                reset(init = false) {
+                    this.x = Math.random() * W;
+                    this.y = init ? Math.random() * H : -10 - Math.random() * 30;
+                    this.size = Math.random() * 2.2 + 0.8;
+                    this.speed = Math.random() * (MAX_SPEED - MIN_SPEED) + MIN_SPEED;
+                    this.opacity = Math.random() * 0.7 + 0.3;
+                    this.twinkle = Math.random() * Math.PI * 2;
+                    this.twinkleSpeed = 0.02 + Math.random() * 0.04;
+                }
+                update() {
+                    this.y += this.speed;
+                    this.twinkle += this.twinkleSpeed;
+                    if (this.y > H + 10) { this.reset(false);
+                        this.y = -10 - Math.random() * 20; }
+                }
+                draw() {
+                    const alpha = this.opacity * (0.7 + 0.3 * Math.sin(this.twinkle));
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                    ctx.fill();
+                    if (this.size > 1.5) {
+                        ctx.shadowColor = `rgba(255, 200, 200, ${alpha * 0.2})`;
+                        ctx.shadowBlur = 10;
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            }
+            for (let i = 0; i < MAX_STARS; i++) stars.push(new Star());
+
+            function animateStars() {
+                ctx.clearRect(0, 0, W, H);
+                for (const star of stars) { star.update();
+                    star.draw(); }
+                requestAnimationFrame(animateStars);
+            }
+            animateStars();
+        })();
+
+        // ============================================================
+        // APP LOGIC
+        // ============================================================
+        (function app() {
+            // DOM refs
+            const hamburger = document.getElementById('hamburger');
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const logArea = document.getElementById('logArea');
+
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            const deviceIp = document.getElementById('deviceIp');
+            const topStatusDot = document.getElementById('topStatusDot');
+            const topStatusValue = document.getElementById('topStatusValue');
+            const aboutStatus = document.getElementById('aboutStatus');
+
+            const openGameBtn = document.getElementById('openGameBtn');
+            const injectionStatus = document.getElementById('injectionStatus');
+            const progressFill = document.getElementById('progressFill');
+            const statusTextInject = document.getElementById('statusTextInject');
+
+            const cheatOverlay = document.getElementById('cheatPanelOverlay');
+            const cheatPanel = document.getElementById('cheatPanel');
+            const panelTitle = document.getElementById('panelTitle');
+            const minimizeBtn = document.getElementById('minimizePanel');
+            const closeBtn = document.getElementById('closePanel');
+            const toggleInstructionBtn = document.getElementById('toggleInstruction');
+            const instructionBox = document.getElementById('instructionBox');
+            const resetTogglesBtn = document.getElementById('resetToggles');
+
+            // ---- State ----
+            let isAdbConnected = false;
+            let isInjected = false;
+            let isMinimized = false;
+            let toastTimer = null;
+
+            // ---- Set connection status ----
+            function setConnectionStatus(connected, ip = '192.168.1.129') {
+                isAdbConnected = connected;
+                const state = connected ? 'connected' : 'offline';
+                const label = connected ? 'Connected' : 'Offline';
+                const topLabel = connected ? 'Online' : 'Offline';
+
+                statusDot.className = `dot ${state}`;
+                statusText.textContent = label;
+                deviceIp.textContent = ip;
+
+                topStatusDot.className = `dot-small ${state}`;
+                topStatusValue.className = `status-value ${state}`;
+                topStatusValue.textContent = topLabel;
+
+                aboutStatus.textContent = topLabel;
+                aboutStatus.style.color = connected ? '#2ecc71' : '#e74c3c';
+
+                appendLog(connected ? ' Perangkat terhubung via ADB' : 'Perangkat diputuskan',
+                    connected ? 'success' : 'highlight');
+            }
+            setConnectionStatus(false, '192.168.1.129');
+
+            // ---- Log ----
+            function appendLog(message, className = 'info') {
+                const lines = logArea.textContent.split('\n');
+                if (lines.length > 8) logArea.textContent = lines.slice(-7).join('\n') + '\n';
+                const span = document.createElement('span');
+                span.className = className;
+                span.textContent = message;
+                logArea.appendChild(span);
+                logArea.appendChild(document.createTextNode('\n'));
+                logArea.scrollTop = logArea.scrollHeight;
+            }
+
+            // ---- Toast ----
+            function showToast(message, icon = '", duration = 2400) {
+                toastMessage.textContent = message;
+                toast.querySelector('.toast-icon').textContent = icon;
+                toast.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toast.classList.remove('show'), duration);
+            }
+
+            // ---- Sidebar ----
+            function toggleSidebar() {
+                const open = sidebar.classList.toggle('open');
+                overlay.classList.toggle('open', open);
+                hamburger.classList.toggle('active', open);
+            }
+
+            function closeSidebar() {
+                sidebar.classList.remove('open');
+                overlay.classList.remove('open');
+                hamburger.classList.remove('active');
+            }
+            hamburger.addEventListener('click', toggleSidebar);
+            overlay.addEventListener('click', closeSidebar);
+
+            // ---- Navigation ----
+            const views = {
+                main: document.getElementById('viewMain'),
+                execution: document.getElementById('viewExecution'),
+                settings: document.getElementById('viewSettings'),
+                about: document.getElementById('viewAbout'),
+            };
+
+            function showView(name) {
+                Object.keys(views).forEach(key => views[key].classList.toggle('active', key === name));
+                document.querySelectorAll('.sidebar-nav .nav-item').forEach(el => {
+                    el.classList.toggle('active', el.dataset.view === name);
+                });
+                closeSidebar();
+            }
+
+            document.querySelectorAll('.sidebar-nav .nav-item').forEach(el => {
+                el.addEventListener('click', () => {
+                    const view = el.dataset.view;
+                    if (view  views[view]) showView(view);
+                });
+            });
+
+            // ---- ADB buttons ----
+            document.getElementById('checkStatusBtn').addEventListener('click', () => {
+                appendLog('Quick ADB session check...', 'info');
+                if (isAdbConnected) {
+                    appendLog(' Perangkat terhubung via ADB', 'success');
+                    showToast('Perangkat terhubung', 'ErrorsAbir');
+                } else {
+                    appendLog('INFO Nenhum dispositivo ADB conectado.', 'info');
+                    showToast('Tidak ada perangkat ADB', '❌');
+                }
+            });
+
+            document.getElementById('openWirelessBtn').addEventListener('click', () => {
+                appendLog('Opening Wireless debugging settings...', 'info');
+                appendLog('Wireless debugging component unavailable; opened Developer options fallback.', 'highlight');
+                appendLog('Wireless debugging screen visited; waiting for its switch to be enabled.', 'info');
+                showToast('Pengaturan debugging dibuka', '');
+            });
+
+            document.getElementById('disconnectBtn').addEventListener('click', () => {
+                if (isAdbConnected) {
+                    setConnectionStatus(false);
+                    showToast('Sesi diputuskan', '');
+                } else {
+                    appendLog(' Tidak ada sesi aktif untuk diputuskan.', 'highlight');
+                    showToast('Tidak ada sesi aktif', 'Errors');
+                }
+            });
+
+            // ---- Toggle system for cheat panel ----
+            const toggleMap = {};
+            document.querySelectorAll('.toggle-switch').forEach(el => {
+                const key = el.dataset.toggle;
+                toggleMap[key] = { el, active: false };
+                el.addEventListener('click', () => {
+                    const t = toggleMap[key];
+                    t.active = !t.active;
+                    el.classList.toggle('active', t.active);
+                    showToast(`${key.toUpperCase()} ${t.active ? 'ON' : 'OFF'}`, t.active ? '🟢' : '⚪');
+                });
+            });
+
+            resetTogglesBtn.addEventListener('click', () => {
+                Object.keys(toggleMap).forEach(key => {
+                    toggleMap[key].active = false;
+                    toggleMap[key].el.classList.remove('active');
+                });
+                showToast('Semua toggle direset', '↺');
+            });
+
+            toggleInstructionBtn.addEventListener('click', () => {
+                instructionBox.classList.toggle('open');
+                toggleInstructionBtn.textContent = instructionBox.classList.contains('open') ?
+                    ' TUTUP INSTRUKSI' : ' INSTRUKSI';
+            });
+
+            // ---- Minimize / Maximize panel ----
+            minimizeBtn.addEventListener('click', (e) => { e.stopPropagation();
+                toggleMinimize(); });
+            panelTitle.addEventListener('click', () => { if (isMinimized) toggleMinimize(); });
+
+            function toggleMinimize() {
+                isMinimized = !isMinimized;
+                cheatPanel.classList.toggle('minimized', isMinimized);
+                minimizeBtn.textContent = isMinimized ? '□' : '─';
+                showToast(isMinimized ? 'Panel diminimize' : 'Panel direstore', isMinimized ? '─' : '□');
+            }
+
+            // ---- Close panel ----
+            closeBtn.addEventListener('click', () => {
+                cheatOverlay.classList.remove('open');
+                isInjected = false;
+                openGameBtn.disabled = false;
+                openGameBtn.textContent = 'ABRIR JOGO';
+                injectionStatus.classList.remove('show');
+                progressFill.style.width = '0%';
+                statusTextInject.innerHTML = ' Loading <span class="highlight">Injecting</span> ... 0%';
+                showToast('Panel ditutup', '✕');
+            });
+
+            cheatOverlay.addEventListener('click', (e) => {
+                if (e.target === cheatOverlay) {
+                    cheatOverlay.classList.remove('open');
+                    isInjected = false;
+                    openGameBtn.disabled = false;
+                    openGameBtn.textContent = ' ABRIR JOGO';
+                    injectionStatus.classList.remove('show');
+                    progressFill.style.width = '0%';
+                    statusTextInject.innerHTML = 'Loading <span class="highlight">Injecting</span> ... 0%';
+                    showToast('Panel ditutup', '✕');
+                }
+            });
+
+            // ---- Injection ----
+            openGameBtn.addEventListener('click', () => {
+                if (isInjected) {
+                    cheatOverlay.classList.add('open');
+                    showToast('Panel sudah terbuka', '');
+                    return;
+                }
+
+                openGameBtn.disabled = true;
+                openGameBtn.textContent = 'Loading INJECTING...';
+                injectionStatus.classList.add('show');
+                progressFill.style.width = '0%';
+                statusTextInject.innerHTML = 'Loading <span class="highlight">Injecting</span> ... 0%';
+
+                let progress = 0;
+                const interval = setInterval(() => {
+                    progress += Math.random() * 6 + 2;
+                    if (progress >= 100) {
+                        progress = 100;
+                        clearInterval(interval);
+                        statusTextInject.innerHTML = '✅ <span class="highlight">Injected!</span> 100%';
+                        showToast('Injeksi berhasil! Panel cheat muncul.', '', 3000);
+
+                        setTimeout(() => {
+                            cheatOverlay.classList.add('open');
+                            isInjected = true;
+                            openGameBtn.disabled = false;
+                            openGameBtn.textContent = ' ABRIR JOGO';
+                            setTimeout(() => {
+                                injectionStatus.classList.remove('show');
+                                progressFill.style.width = '0%';
+                            }, 600);
+                        }, 400);
+                    }
+                    progressFill.style.width = progress + '%';
+                    statusTextInject.innerHTML =
+                        `Loading <span class="highlight">Injecting</span> ... ${Math.round(progress)}%`;
+                }, 120);
+            });
+
+            // ---- Double-tap status to toggle ADB (demo) ----
+            let statusTapCount = 0,
+                statusTapTimer = null;
+            const statusContainer = document.querySelector('.device-status');
+            statusContainer.addEventListener('click', () => {
+                statusTapCount++;
+                clearTimeout(statusTapTimer);
+                statusTapTimer = setTimeout(() => {
+                    if (statusTapCount >= 2) {
+                        statusTapCount = 0;
+                        if (isAdbConnected) {
+                            setConnectionStatus(false);
+                            showToast('ADB diputuskan (demo)', '');
+                        } else {
+                            setConnectionStatus(true, document.getElementById('deviceIp').textContent);
+                            showToast('ADB terhubung (demo)', '✅');
+                        }
+                    } else {
+                        statusTapCount = 0;
+                    }
+                }, 400);
+            });
+
+            // ---- Click top status to toggle ADB ----
+            document.getElementById('topStatus').addEventListener('click', () => {
+                if (isAdbConnected) {
+                    setConnectionStatus(false);
+                    showToast('ADB diputuskan', '');
+                } else {
+                    setConnectionStatus(true, document.getElementById('deviceIp').textContent);
+                    showToast('ADB terhubung', '✅');
+                }
+            });
+
+            // ---- Keyboard shortcut: Escape ----
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (cheatOverlay.classList.contains('open')) {
+                        cheatOverlay.classList.remove('open');
+                        isInjected = false;
+                        openGameBtn.disabled = false;
+                        openGameBtn.textContent = ' ABRIR JOGO';
+                        injectionStatus.classList.remove('show');
+                        progressFill.style.width = '0%';
+                        statusTextInject.innerHTML = 'Loaded <span class="highlight">Injecting</span> ... 0%';
+                        showToast('Panel ditutup', '✕');
+                    }
+                    if (sidebar.classList.contains('open')) closeSidebar();
+                }
+            });
+
+            // ---- Initial logs ----
+            setTimeout(() => {
+                appendLog('Quick ADB session check...', 'info');
+                appendLog('INFO Nenhum dispositivo ADB conectado.', 'info');
+                appendLog(' Double-tap status untuk toggle ADB demo.', 'info');
+                showToast('Klik ABRIR JOGO di menu Eksekusi', '', 3000);
+            }, 500);
+
+            console.log(' PROXY CONNECT — Dengan DaniesMods injector');
+            console.log(' Buka menu Eksekusi untuk injeksi.');
+        })();
+    </script>
+
+</body>
+</html>
